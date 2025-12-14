@@ -1,1 +1,118 @@
-teest
+$ sudo mkfs.ext4 /dev/md0  # On a formaté en ext4
+                                ↓
+/dev/md0  /mnt/md0  ext4 ...    # On spécifie ext4 dans fstab
+```
+
+**Analogie :**
+```
+ext4 = langue parlée (français)
+xfs = langue parlée (anglais)
+btrfs = langue parlée (espagnol)
+```
+
+Il faut dire au système quelle "langue" parle votre disque !
+
+---
+
+### 🔍 Colonne 4 : `defaults,nofail,discard` (Options de montage)
+
+**C'est quoi ?**
+Les **options** qui contrôlent comment le système monte le périphérique.
+
+**Structure :**
+```
+option1,option2,option3
+        ↑
+   Séparées par des virgules (SANS ESPACES !)
+```
+
+---
+
+#### Option 1 : `defaults`
+
+**Signification :**
+Active un **ensemble d'options par défaut** :
+
+| Option | Signification |
+|--------|---------------|
+| **rw** | **R**ead/**W**rite (lecture/écriture autorisées) |
+| **suid** | Les bits SUID sont autorisés (sécurité) |
+| **dev** | Les fichiers périphériques sont interprétés |
+| **exec** | Les programmes peuvent être **exec**utés |
+| **auto** | Monté **auto**matiquement au boot |
+| **nouser** | Seul root peut monter/démonter |
+| **async** | Les écritures sont **async**hrones (mises en cache) |
+
+**En gros :**
+`defaults` = comportement standard pour un disque de données normal.
+
+---
+
+#### Option 2 : `nofail`
+
+**Signification :**
+**No fail** = ne pas échouer si le périphérique n'est pas disponible.
+
+**Sans `nofail` :**
+```
+Boot du système
+    ↓
+Lecture de /etc/fstab
+    ↓
+Tentative de montage de /dev/md0
+    ↓
+/dev/md0 introuvable ! ❌
+    ↓
+ÉCHEC DU BOOT → Mode secours (emergency mode)
+```
+
+**Avec `nofail` :**
+```
+Boot du système
+    ↓
+Lecture de /etc/fstab
+    ↓
+Tentative de montage de /dev/md0
+    ↓
+/dev/md0 introuvable ! ⚠️
+    ↓
+Avertissement mais boot continue ✅
+```
+
+**Quand l'utiliser ?**
+- **Disques externes** (USB, NAS réseau)
+- **RAID non-critique** (pas le système racine `/`)
+- **Disques optionnels**
+
+**Quand NE PAS l'utiliser ?**
+- **Partition système** (`/`, `/boot`, `/home`)
+- **Partitions critiques** au fonctionnement
+
+---
+
+#### Option 3 : `discard`
+
+**Signification :**
+Active le **TRIM** pour les SSD.
+
+**C'est quoi TRIM ?**
+Une commande qui indique au SSD quels blocs sont libres et peuvent être effacés.
+
+**Analogie :**
+```
+Sans TRIM :
+Vous jetez une feuille à la poubelle
+La feuille reste dans la poubelle indéfiniment
+→ La poubelle se remplit
+
+Avec TRIM :
+Vous jetez une feuille à la poubelle
+Le SSD dit : "Ok, ce bloc est libre, je peux le réutiliser"
+→ La poubelle reste propre
+```
+
+**Avantages du TRIM :**
+```
+✅ Améliore les performances du SSD
+✅ Prolonge la durée de vie du SSD
+✅ Évite la dégradation des performances dans le temps
