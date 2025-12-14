@@ -1,0 +1,120 @@
+1.installer mdadm
+
+sudo apt update && sudo apt upgrade -y
+
+sudo apt install mdadm
+
+sudo systemctl status mdmonitor
+pour voir le status de l'app
+
+sudo systemctl start mdmonitor
+pour démarrer l’app si 4a ne s’est pas fait automatiquement
+
+2.formater le disques
+
+sudo fdisk -l
+
+c’est pour lister les disques qui sont connectés
+
+sudo fdisk /dev/sdx
+le « x » on le remplace par la lettre du disque que l’on veut formater
+on peut délétion les partition déjà présentes avec « d »
+ensuite n pour une nouvelle partition
+ensuite p pour une partition primaire
+ensuite 1 pour dire que c’est la numéro une
+ensuite enter pour laisser la valeur par défaut (c’est pour le métadonnées je crois)
+
+ensuite on peut donner la taille en notant par ex : « +900G » /!\ le « G » est en gib (base de 8 alors que les gb c’est sur base de 10 donc 1Tb = 931,5 gib) ou on peut simplement faire enter à ce moment là il prendra tout l’espace dispo
+
+ensuite on peut faire w pour dire write (pour valider les changement) si on ne veut finalement pas on peut tout simplement faire q
+
+dans le cas ou l’on veut passer de gpt à mer on met un o
+et dans le cas inverse un g
+/!\ quand on change de mbr à gpt ou inversément on pert toutes les données
+
+et si il faut aussi lui dire sont type donc pour ça on refait la commande
+
+sudo fdisk /dev/sdx
+
+ensuite on met t pour lui dire le Type
+
+à ce moment là on peut faire L pour voir toutes celles qui sont dispo
+
+mais nous pour le raid on vas employer le type FD donc on écrit FD
+
+3.création du raid
+
+on exécute la commande suivante :
+
+sudo mdadm --create --verbose /dev/md0 --level=5 --raid-devices=3 /dev/sda1 /dev/sdb1 /dev/sdd1
+
+sudo —> super user do
+mdadm on appel le programme qui fait des raid
+--create pour créer
+/dev/md0 c’est son nom (md pour mdadm et 0 car c’est le premier)
+--level=5 à la place du 5 on peut mettre le numéro de raid que l’on veut (lien pour les types de raid : https://doc.ubuntu-fr.org/raid_logiciel)
+--raid-devices=3 c’est pour lui dire combien de disques on veut mettre dans notre « grappe » raid
+« /dev/sda1 /dev/sdb1 /dev/sdc1 » c’est le nom des patitions que l’on veut mettre dedans (il faut mettre des partition c’est mieux pour mettre des disques en entier il faut faire les raid différemment et il faudrais que toutes les partition sois de la mêmes tailles)
+
+pour voir le statu de création du raid on fait la commande :
+
+cat /proc/mdstat
+
+pour voir les détails du raid :
+
+mdadm --detail /dev/md0
+
+pour voir les paramètre de synchronisation (les paramètres de synchronisation c’est quand on met des données dans un disque il doivent êtres copier dans les autre disque mais pour ce faire il faut des ressources donc il faut fire un compromis entre le plus rapide possible et l’empoie de loin de rescources ) :
+
+sysctl -a | grep raid
+
+par défaut :
+dev.raid.speed_limit_min=1000    #← Vitesse minimale(1Mo/s)
+dev.raid.speed_limit_max=200000   #← Vitesse maximale(195Mo/s)
+
+pour changer (les chiffre on été recommandé pas claud.ai mais ceux par défaut son assez bon) :
+
+dans le fichier /etc/sysctl.conf
+
+sudo nano /etc/sysctl.conf
+pour modifier le fichier
+
+dev.raid.speed_limit_min=50000
+dev.raid.speed_limit_max=200000
+
+et après pour sauvegarder et appliquer la vitesse :
+
+sudo sysctl -p
+le -p c’est reload
+
+4./!\ important sauvegarder la conf raid  /!\
+
+mdadm --detail --scan --verbose >> /etc/mdadm/mdadm.conf
+
+si on execute selement mdadm --detail --scan --verbose ça nous donnera des info comme ça :
+ARRAY /dev/md0 metadata=1.2 name=server:0 UUID=a1b2c3d4:e5f6g7h8:i9j0k1l2:m3n4o5p6
+c’est pour dire que le disque (virtuel) a1b2c3d4:e5f6g7h8:i9j0k1l2:m3n4o5p6 sera toujours en /dev/md0
+car si on ne met pas cette ligne dans le fichier /etc/mdadm/mdadm.conf au démarage il pourrais se transformer en md6 ou md9 et si on veut l’employer par exemple dans un programme on ne pet pas se permettre d’avoir un disque qui bouge
+
+à chaque fois que l’on fait des modification sur le raid il faut refaire la commande et effacer l’ancienne ligne qui se trouve dans le fichier.
+
+5.mettre à jour le programme initramfs (qui est un petit programme qui est chargé dans la ram et qui peut monter notre raid pour pouvoir avoir un os dessu)
+
+update-initramfs -u
+
+update-initramfs c’est le nom du programme donc on l'appel
+-u c’est pour lui dire d'update
+
+6.formatage du raid
+
+pour pouvoir employer le raid il faut d’abord le formatter :
+
+mkfs.ext4 /dev/md0
+
+mkfs —> MaKe FileSystem (créer un système de fichiers)
+.ext4 —> type de système de fichiers (ext4 = format Linux moderne)
+/dev/md0 —> le volume RAID à formater
+
+/!\ elle efface toutes les données
+
+7.
